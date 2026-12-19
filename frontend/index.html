@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baithak: wedding seating solver</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--maroon:#5A1424;--cream:#FBF4E8;--gold:#F2A33A;--ink:#3B1A12;--mute:#6B5047}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font:400 14px Inter,sans-serif}
+header{background:var(--maroon);color:var(--cream);padding:16px 28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font:700 26px Fraunces,serif}
+header span{opacity:.85;font-size:13px}
+main{display:grid;grid-template-columns:280px 1fr 300px;gap:18px;padding:18px 24px}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 1px 3px rgba(90,20,36,.15)}
+.lbl{font:600 11px Inter,sans-serif;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;margin-top:6px}
+button.b{min-height:44px;border:0;border-radius:10px;font:600 14px Inter,sans-serif;cursor:pointer;width:100%;padding:0 12px}
+button.b:disabled{opacity:.5;cursor:not-allowed}
+.p{background:var(--maroon);color:var(--cream)}.g{background:var(--gold);color:var(--ink)}.o{background:#fff;color:var(--maroon);border:2px solid var(--maroon)}
+input[type=text],input[type=number]{width:100%;height:40px;border:1px solid #D9C6B0;border-radius:8px;padding:0 10px;font:400 14px Inter,sans-serif;margin:4px 0 8px}
+label{font-size:13px}
+.stage{width:min(560px,90%);height:38px;margin:0 auto 10px;background:var(--maroon);color:var(--cream);border-radius:50% 50% 12px 12px/100% 100% 12px 12px;display:flex;align-items:center;justify-content:center;font:600 13px Fraunces,serif;letter-spacing:.12em}
+#grid{display:grid;grid-template-columns:repeat(11,1fr);grid-auto-rows:78px;gap:2px;padding:14px 10px;border-radius:18px;background:linear-gradient(90deg,#FDDDB0 0%,#F7EBDC 30%,#F7EBDC 62%,#D7E7F5 100%)}
+.t{width:50px;height:50px;margin:auto;border-radius:50%;border:7px dotted;background-clip:padding-box;box-sizing:content-box;font:600 13px Inter,sans-serif;color:var(--ink);cursor:pointer;position:relative;padding:0;line-height:1.05}
+.t small{display:block;font:500 10px Inter,sans-serif;min-height:11px}
+.w{border-color:#E4572E;background:#FFD9A8}.n{border-color:#A88B6C;background:#F1E4D2}.d{border-color:#4F8CC4;background:#D3E6F7}
+.m{box-shadow:0 0 0 5px var(--gold);background:#FFE08A}
+.s{outline:3px solid var(--maroon);outline-offset:6px}
+.a::after{content:"A";position:absolute;top:-12px;right:-12px;width:18px;height:18px;border-radius:50%;background:#1F5E99;color:#fff;font:600 10px Inter,sans-serif;display:flex;align-items:center;justify-content:center}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;margin-top:10px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.big{font:700 28px Fraunces,serif}
+.bar{height:10px;border-radius:5px;margin:4px 0 10px}
+#msg{display:none;background:#FBE4E0;border:1px solid #D9534F;color:#7A1F17;border-radius:12px;padding:12px 14px}
+#msg.ok{background:#E3F3E8;border-color:#2E8B57;color:#17502F}
+.tag{font-size:12px;color:var(--mute)}
+.sp{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes r{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.sp{animation:none}}
+</style>
+</head>
+<body>
+<header><div><b>Baithak</b> <span>&nbsp;Every guest, the right seat. Even after the last RSVP.</span></div><span id="ev">Loading wedding…</span></header>
+<main>
+<div class="col">
+ <button class="b p" id="solve">Solve seating plan</button>
+ <div id="msg" role="status"></div>
+ <div class="card"><div class="lbl">Plan score</div>
+  <div class="row"><span>Rules broken</span><b id="s1">-</b></div>
+  <div class="row"><span>Pairs seated together</span><b id="s2">-</b></div>
+  <div class="row"><span>Guests seated</span><b id="s3">-</b></div>
+  <div class="row"><span>Solve time</span><b id="s4">-</b></div></div>
+ <div class="card"><div class="lbl">Late RSVP</div>
+  <label for="fn">Family name</label><input type="text" id="fn" value="Kapoor family">
+  <label for="fs">Guests</label><input type="number" id="fs" value="5" min="1" max="9">
+  <div><label><input type="checkbox" id="fg" checked> Has grandparents</label></div>
+  <div style="margin-bottom:10px"><label><input type="checkbox" id="fw"> Needs wheelchair space</label></div>
+  <button class="b g" id="rsvp" disabled>Thoda Adjust</button></div>
+ <button class="b o" id="bad" disabled>Try an impossible case</button>
+</div>
+<div>
+ <div class="stage">MANDAP · STAGE</div>
+ <div id="grid" aria-label="Seating map"></div>
+ <div class="leg"><span><i class="sw" style="background:#E4572E"></i>Warm, near the angeethi</span><span><i class="sw" style="background:#A88B6C"></i>Neutral</span><span><i class="sw" style="background:#4F8CC4"></i>Draughty, near the door</span><span><i class="sw" style="background:#1F5E99"></i>A = wheelchair accessible</span><span><i class="sw" style="background:#F2A33A"></i>Moved</span></div>
+</div>
+<div class="col">
+ <div class="card" id="diff" style="border-top:5px solid var(--gold)"><div class="lbl">Late RSVP result</div><div class="tag">Solve a plan, then add a late family.</div></div>
+ <div class="card" id="detail"><div class="lbl">Why this seat</div><div class="tag">Click any table on the map.</div></div>
+ <div class="card" id="bench"><div class="lbl">Baithak vs basic method</div><div class="tag">Appears after the first solve.</div></div>
+</div>
+</main>
+<script>
+const API="https://9ugrvqgd8g.execute-api.ap-south-1.amazonaws.com";
+let data,plan=null,fixed=null,sel=null;const U={};
+const $=id=>document.getElementById(id);
+const seats=u=>u.size+(u.wheelchairs||0);
+async function call(path,body){
+  const r=await fetch(API+path,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+  if(!r.ok)throw new Error("Server said "+r.status);return r.json();
+}
+function msg(t,ok){const m=$("msg");m.textContent=t;m.className=ok?"ok":"";m.style.display=t?"block":"none"}
+function busy(btn,on,label){btn.disabled=on;if(on){btn.dataset.l=btn.textContent;btn.innerHTML='<i class="sp"></i>'+label}else btn.textContent=btn.dataset.l||btn.textContent}
+const view=()=>fixed||plan;
+function why(u,t){
+  const p=[t.zone==="warm"?"warm table":t.zone==="draughty"?"draughty table":"neutral table","priority "+u.priority+"/10"];
+  if(u.grandparent)p.push("grandparents kept out of the draught");
+  if(u.wheelchairs)p.push("wheelchair-accessible table");
+  return p.join(", ");
+}
+function render(){
+  const v=view(),A=v?v.assign:{},used={};
+  for(const[n,t]of Object.entries(A))used[t]=(used[t]||0)+seats(U[n]);
+  const mt=new Set();
+  if(fixed){fixed.moved.forEach(n=>mt.add(A[n]));mt.add(A[fixed.new_family])}
+  $("grid").innerHTML=data.tables.map(t=>`<button class="t ${t.zone[0]} ${t.accessible?"a":""} ${mt.has(t.id)?"m":""} ${sel===t.id?"s":""}" style="grid-row:${t.row+1};grid-column:${t.col+1}" data-id="${t.id}" aria-label="Table ${t.id}">${t.id}<small>${v?(used[t.id]||0)+"/"+t.capacity:""}</small></button>`).join("");
+  if(v){$("s1").textContent=v.violations.length;$("s2").textContent=v.together;$("s3").textContent=v.guests;$("s4").textContent=v.solve_time+" s";
+    const mx=Math.max(v.score,v.baseline.score);
+    $("bench").innerHTML=`<div class="lbl">Baithak vs basic method</div><div>Baithak: ${v.score} pts, ${v.violations.length} rules broken</div><div class="bar" style="background:#E4572E;width:${v.score/mx*100}%"></div><div>Basic method: ${v.baseline.score} pts, ${v.baseline.rules_broken} rules broken</div><div class="bar" style="background:#A88B6C;width:${v.baseline.score/mx*100}%"></div>`}
+  if(fixed){const pa=plan.assign;
+    $("diff").innerHTML=`<div class="lbl">Late RSVP result</div><div class="big">${fixed.moved.length} ${fixed.moved.length===1?"family":"families"} moved</div><div class="tag">${fixed.guests-seatsOf(fixed.moved)-seats(U[fixed.new_family])} existing guests stayed exactly where they were.</div><div style="margin-top:10px"><b>${fixed.new_family}</b> is new: Table ${A[fixed.new_family]}</div>`+fixed.moved.map(n=>`<div style="margin-top:6px"><b>${n}</b>: Table ${pa[n]} to Table ${A[n]}</div>`).join("")}
+  if(sel){const t=data.tables.find(x=>x.id===sel);
+    const f=Object.keys(A).filter(n=>A[n]===sel).map(n=>`<div style="margin-top:8px"><b>${n}</b> (${U[n].size})<div class="tag">${why(U[n],t)}</div></div>`).join("");
+    $("detail").innerHTML=`<div class="lbl">Table ${sel} · ${t.zone}${t.accessible?" · accessible":""}</div>`+(f||'<div class="tag">Empty. Solve a plan first.</div>')}
+}
+const seatsOf=names=>names.reduce((s,n)=>s+seats(U[n]),0);
+$("grid").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sel=+b.dataset.id;render()});
+$("solve").onclick=async()=>{
+  const b=$("solve");busy(b,true,"Solving… first call can take ~15 s");msg("");
+  try{plan=await call("/solve",{});fixed=null;
+    if(plan.status==="impossible"){msg(plan.reason);plan=null}
+    else{msg("Plan ready: "+plan.violations.length+" rules broken, "+plan.status+".",true);$("rsvp").disabled=false;$("bad").disabled=false}
+    render()}catch(err){msg("Could not reach the solver: "+err.message)}
+  busy(b,false)};
+$("rsvp").onclick=async()=>{
+  if(!plan)return;const b=$("rsvp");let name=$("fn").value.trim()||"New family";if(data.units.some(u=>u.name===name))name+=" (late)";
+  const late={name,size:Math.max(1,+$("fs").value||1),side:"bride",wheelchairs:$("fw").checked?1:0,grandparent:$("fg").checked,priority:8,rsvp:"yes"};
+  busy(b,true,"Adjusting…");msg("");
+  try{const r=await call("/rsvp",{assign:plan.assign,late_rsvp:late});
+    if(r.status==="impossible"){msg(r.reason)}else{U[name]=late;fixed=r;msg("Done: "+r.moved.length+" moved, "+r.violations.length+" rules broken.",true)}
+    render()}catch(err){msg("Could not reach the solver: "+err.message)}
+  busy(b,false)};
+$("bad").onclick=async()=>{
+  const b=$("bad");busy(b,true,"Checking…");
+  try{const r=await call("/solve",{scenario:"impossible"});msg(r.status==="impossible"?"No valid plan exists. "+r.reason:"Unexpectedly solvable.")}catch(err){msg("Could not reach the solver: "+err.message)}
+  busy(b,false)};
+(async()=>{
+  try{data=await call("/sample");data.units.forEach(u=>U[u.name]=u);
+    $("ev").textContent=data.event.name+" · "+data.event.guests+" guests · "+data.tables.length+" tables";render()}
+  catch(err){$("ev").textContent="Could not load the wedding";msg("Could not reach the API: "+err.message)}
+})();
+</script>
+</body>
+</html>
