@@ -37,7 +37,7 @@ Redo the plan and 91 of 99 families get a new table. Squeeze them in by hand and
 
 ## Try it in 60 seconds
 
-1. Open the [live demo](https://baithak-z00lqs.amplify.app/) and click **Solve seating plan**. The first click can take about 15 seconds while the solver wakes up.
+1. Open the [live demo](https://baithak-z00lqs.amplify.app/) and wait for the map to fill by itself (about 8 to 15 seconds while the solver wakes up). Press **Re-solve live on AWS** to run it again.
 2. Click any table to see **why those families sit there**.
 3. Press **Thoda Adjust** to add the late Kapoor family. Gold tables show what changed.
 4. Press **Try an impossible case** to see a plain-language explanation instead of an error.
