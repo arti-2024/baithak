@@ -14,6 +14,39 @@ from solver import model  # noqa: E402
 TIME_LIMIT = 8.0  # API Gateway cuts requests at 30s, so stay well under
 
 
+def _clean(raw):
+    """Validate and normalise a wedding sent by the website."""
+    seen, units = {}, []
+    for u in (raw.get("units") or [])[:600]:
+        name = str(u.get("name", "")).strip()
+        if not name:
+            continue
+        seen[name] = seen.get(name, 0) + 1
+        if seen[name] > 1:
+            name = f"{name} ({seen[name]})"
+        units.append({"name": name, "side": str(u.get("side", "")),
+                      "size": max(1, min(int(u.get("size") or 1), 30)),
+                      "wheelchairs": max(0, min(int(u.get("wheelchairs") or 0), 5)),
+                      "grandparent": bool(u.get("grandparent")),
+                      "priority": max(1, min(int(u.get("priority") or 5), 10)),
+                      "rsvp": str(u.get("rsvp", "yes")).lower()})
+    tables = [{"id": int(t["id"]), "capacity": max(1, min(int(t.get("capacity", 10)), 60)),
+               "zone": t.get("zone") if t.get("zone") in ("warm", "neutral", "draughty") else "neutral",
+               "accessible": bool(t.get("accessible")), "row": int(t.get("row", 0)),
+               "col": int(t.get("col", 0))} for t in (raw.get("tables") or [])[:200]]
+    if not units or not tables:
+        raise ValueError("Need at least one family and one table")
+    rules = [r for r in (raw.get("rules") or [])
+             if r.get("type") in ("keep_apart", "sit_together")
+             and len(r.get("units", [])) == 2][:300]
+    late = raw.get("late_rsvp") or {"name": "Late family", "size": 3, "side": "",
+                                    "wheelchairs": 0, "grandparent": False,
+                                    "priority": 8, "rsvp": "yes"}
+    guests = sum(u["size"] for u in units if u["rsvp"] == "yes")
+    return {"event": {"name": "Your wedding", "guests": guests}, "units": units,
+            "tables": tables, "rules": rules, "late_rsvp": late}
+
+
 def _resp(code, body):
     return {
         "statusCode": code,
@@ -40,7 +73,10 @@ def lambda_handler(event, context):
     except json.JSONDecodeError:
         return _resp(400, {"error": "Body must be valid JSON"})
 
-    data = model.load()
+    try:
+        data = _clean(body["data"]) if body.get("data") else model.load()
+    except (ValueError, TypeError, KeyError) as err:
+        return _resp(400, {"error": f"Could not read the guest list: {err}"})
 
     if method == "GET" and path.endswith("/sample"):
         return _resp(200, data)

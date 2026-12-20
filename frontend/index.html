@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baithak: wedding seating solver</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪔</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--maroon:#5A1424;--cream:#FBF4E8;--gold:#F2A33A;--ink:#3B1A12;--mute:#6B5047}
@@ -41,19 +42,56 @@ label{font-size:13px}
 .sp{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes r{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.sp{animation:none}}
+
+.garland{height:14px;background:radial-gradient(circle,#F2A33A 5px,transparent 6px) 0 0/22px 14px,radial-gradient(circle,#E4572E 4px,transparent 5px) 11px 0/22px 14px,#5A1424}
+.guide{display:flex;gap:8px;flex-wrap:wrap;padding:12px 24px 0;font-size:13px}.guide span{background:#fff;border-radius:20px;padding:6px 12px;box-shadow:0 1px 2px rgba(90,20,36,.12)}
+.labs{display:flex;justify-content:space-between;font:600 12px Inter,sans-serif;color:var(--mute);margin:0 6px 6px}
+#q{margin:0 0 10px;background:#fff}
+.pop{animation:pop .45s both;animation-delay:calc(var(--i)*16ms)}
+@keyframes pop{from{transform:scale(.2);opacity:0}}
+.m,.f{animation:pulse 1.3s ease-in-out infinite}.f{outline:3px solid #1F5E99;outline-offset:4px}
+@keyframes pulse{50%{box-shadow:0 0 0 9px rgba(242,163,58,.45)}}
+.pet{position:fixed;top:-20px;width:10px;height:14px;border-radius:50% 50% 50% 0;pointer-events:none;z-index:9;animation:fall 2.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(500deg);opacity:.2}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+body{background:linear-gradient(#FBF4E8,#F6F0E8 55%,#E8F0F8) fixed}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
+.lights{position:relative;height:20px;background:linear-gradient(#5A1424,#5A1424) 0 3px/100% 2px no-repeat}
+.lights::before,.lights::after{content:"";position:absolute;inset:0;animation:tw 1.6s ease-in-out infinite alternate}
+.lights::before{background:radial-gradient(circle at 50% 9px,#FFD36B 4px,transparent 5px) 0 0/40px 20px}
+.lights::after{background:radial-gradient(circle at 50% 9px,#FF8FA3 4px,transparent 5px) 20px 0/40px 20px;animation-delay:.8s}
+@keyframes tw{from{opacity:.25}to{opacity:1}}
+.sn{min-height:44px;border:1px solid rgba(251,244,232,.55);background:transparent;color:var(--cream);border-radius:22px;padding:0 14px;font:600 13px Inter,sans-serif;cursor:pointer}
+footer{text-align:center;padding:6px 16px 22px;color:var(--mute);font-size:13px}
+.g5{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;font-size:12px}.g5 input{margin:2px 0 0!important}
+#fl{width:100%;font-size:12px}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 </head>
 <body>
-<header><div><b>Baithak</b> <span>&nbsp;Every guest, the right seat. Even after the last RSVP.</span></div><span id="ev">Loading wedding…</span></header>
+<header><div><b>Baithak</b> <span>&nbsp;Every guest, the right seat. Even after the last RSVP.</span></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span id="ev">Loading wedding…</span><button class="sn" id="sn" aria-pressed="true">❄ Snow: on</button></div></header>
+<div class="garland"></div>
+<div class="lights" aria-hidden="true"></div>
+<div class="guide"><span>① Watch it seat 400 guests</span><span>② Click a table to see why</span><span>③ Add a late family: Thoda Adjust</span><span>④ Try the impossible case</span></div>
 <main>
 <div class="col">
- <button class="b p" id="solve">Solve seating plan</button>
+ <button class="b p" id="solve">Re-solve live on AWS</button>
  <div id="msg" role="status"></div>
  <div class="card"><div class="lbl">Plan score</div>
   <div class="row"><span>Rules broken</span><b id="s1">-</b></div>
   <div class="row"><span>Pairs seated together</span><b id="s2">-</b></div>
   <div class="row"><span>Guests seated</span><b id="s3">-</b></div>
   <div class="row"><span>Solve time</span><b id="s4">-</b></div></div>
+ <div class="card" id="checks"><div class="lbl">Rule check</div><div class="tag">Waiting for the plan…</div></div>
+ <div class="card"><div class="lbl">Your guest list</div>
+  <div class="tag" style="margin-bottom:8px">Excel, CSV or a Word table. One row per family.</div>
+  <input type="file" id="fl" accept=".csv,.xlsx,.xls,.docx" aria-label="Upload guest list">
+  <button class="b o" id="tpl" style="margin:8px 0">Download sample sheet</button>
+  <div class="g5"><label>Tables<input type="number" id="vt" value="44" min="1"></label><label>Seats per table<input type="number" id="vs" value="10" min="1"></label><label>Warm tables<input type="number" id="vw" value="6" min="0"></label><label>Draughty tables<input type="number" id="vd" value="8" min="0"></label><label>Accessible tables<input type="number" id="va" value="6" min="0"></label></div>
+  <button class="b p" id="go" disabled>Seat my guests</button>
+  <button class="b o" id="demo" style="margin-top:8px">Use the demo wedding</button></div>
  <div class="card"><div class="lbl">Late RSVP</div>
   <label for="fn">Family name</label><input type="text" id="fn" value="Kapoor family">
   <label for="fs">Guests</label><input type="number" id="fs" value="5" min="1" max="9">
@@ -63,7 +101,9 @@ label{font-size:13px}
  <button class="b o" id="bad" disabled>Try an impossible case</button>
 </div>
 <div>
+ <input type="text" id="q" placeholder="Find a family, e.g. Nani" aria-label="Find a family">
  <div class="stage">MANDAP · STAGE</div>
+ <div class="labs"><span>🔥 Angeethi, warm seats</span><span>🚪 Main door, draught</span></div>
  <div id="grid" aria-label="Seating map"></div>
  <div class="leg"><span><i class="sw" style="background:#E4572E"></i>Warm, near the angeethi</span><span><i class="sw" style="background:#A88B6C"></i>Neutral</span><span><i class="sw" style="background:#4F8CC4"></i>Draughty, near the door</span><span><i class="sw" style="background:#1F5E99"></i>A = wheelchair accessible</span><span><i class="sw" style="background:#F2A33A"></i>Moved</span></div>
 </div>
@@ -73,9 +113,11 @@ label{font-size:13px}
  <div class="card" id="bench"><div class="lbl">Baithak vs basic method</div><div class="tag">Appears after the first solve.</div></div>
 </div>
 </main>
+<footer>🪔 Made with a little adjusting · Winter Hacks 2026 · ❄ winter wedding edition</footer>
+<canvas id="snow" aria-hidden="true"></canvas>
 <script>
 const API="https://9ugrvqgd8g.execute-api.ap-south-1.amazonaws.com";
-let data,plan=null,fixed=null,sel=null;const U={};
+let data,plan=null,fixed=null,sel=null,first=true,before=false,q="",custom=null,parsed=null;const U={};
 const $=id=>document.getElementById(id);
 const seats=u=>u.size+(u.wheelchairs||0);
 async function call(path,body){
@@ -84,7 +126,7 @@ async function call(path,body){
 }
 function msg(t,ok){const m=$("msg");m.textContent=t;m.className=ok?"ok":"";m.style.display=t?"block":"none"}
 function busy(btn,on,label){btn.disabled=on;if(on){btn.dataset.l=btn.textContent;btn.innerHTML='<i class="sp"></i>'+label}else btn.textContent=btn.dataset.l||btn.textContent}
-const view=()=>fixed||plan;
+const view=()=>fixed?(before?plan:fixed):plan;
 function why(u,t){
   const p=[t.zone==="warm"?"warm table":t.zone==="draughty"?"draughty table":"neutral table","priority "+u.priority+"/10"];
   if(u.grandparent)p.push("grandparents kept out of the draught");
@@ -94,42 +136,103 @@ function why(u,t){
 function render(){
   const v=view(),A=v?v.assign:{},used={};
   for(const[n,t]of Object.entries(A))used[t]=(used[t]||0)+seats(U[n]);
-  const mt=new Set();
+  const mt=new Set(),hit=new Set();if(q&&v)for(const[n,t]of Object.entries(A))if(n.toLowerCase().includes(q))hit.add(t);
   if(fixed){fixed.moved.forEach(n=>mt.add(A[n]));mt.add(A[fixed.new_family])}
-  $("grid").innerHTML=data.tables.map(t=>`<button class="t ${t.zone[0]} ${t.accessible?"a":""} ${mt.has(t.id)?"m":""} ${sel===t.id?"s":""}" style="grid-row:${t.row+1};grid-column:${t.col+1}" data-id="${t.id}" aria-label="Table ${t.id}">${t.id}<small>${v?(used[t.id]||0)+"/"+t.capacity:""}</small></button>`).join("");
-  if(v){$("s1").textContent=v.violations.length;$("s2").textContent=v.together;$("s3").textContent=v.guests;$("s4").textContent=v.solve_time+" s";
+  $("grid").innerHTML=data.tables.map(t=>`<button class="t ${t.zone[0]} ${t.accessible?"a":""} ${mt.has(t.id)?"m":""} ${hit.has(t.id)?"f":""} ${sel===t.id?"s":""} ${first?"pop":""}" style="grid-row:${t.row+1};grid-column:${t.col+1};--i:${t.id}" data-id="${t.id}" aria-label="Table ${t.id}">${t.id}<small>${v?(used[t.id]||0)+"/"+t.capacity:""}</small></button>`).join("");
+  first=false;if(v){checks(v);$("s1").textContent=v.violations.length;$("s2").textContent=v.together;$("s3").textContent=v.guests;$("s4").textContent=v.solve_time+" s";
     const mx=Math.max(v.score,v.baseline.score);
     $("bench").innerHTML=`<div class="lbl">Baithak vs basic method</div><div>Baithak: ${v.score} pts, ${v.violations.length} rules broken</div><div class="bar" style="background:#E4572E;width:${v.score/mx*100}%"></div><div>Basic method: ${v.baseline.score} pts, ${v.baseline.rules_broken} rules broken</div><div class="bar" style="background:#A88B6C;width:${v.baseline.score/mx*100}%"></div>`}
   if(fixed){const pa=plan.assign;
-    $("diff").innerHTML=`<div class="lbl">Late RSVP result</div><div class="big">${fixed.moved.length} ${fixed.moved.length===1?"family":"families"} moved</div><div class="tag">${fixed.guests-seatsOf(fixed.moved)-seats(U[fixed.new_family])} existing guests stayed exactly where they were.</div><div style="margin-top:10px"><b>${fixed.new_family}</b> is new: Table ${A[fixed.new_family]}</div>`+fixed.moved.map(n=>`<div style="margin-top:6px"><b>${n}</b>: Table ${pa[n]} to Table ${A[n]}</div>`).join("")}
+    $("diff").innerHTML=`<div class="lbl">Late RSVP result</div><div class="big">${fixed.moved.length} ${fixed.moved.length===1?"family":"families"} moved</div><div class="tag">${fixed.guests-seatsOf(fixed.moved)-seats(U[fixed.new_family])} existing guests stayed exactly where they were.</div><div style="margin-top:10px"><b>${fixed.new_family}</b> is new: Table ${fixed.assign[fixed.new_family]}</div>`+fixed.moved.map(n=>`<div style="margin-top:6px"><b>${n}</b>: Table ${pa[n]} to Table ${fixed.assign[n]}</div>`).join("")+toggle()}
   if(sel){const t=data.tables.find(x=>x.id===sel);
     const f=Object.keys(A).filter(n=>A[n]===sel).map(n=>`<div style="margin-top:8px"><b>${n}</b> (${U[n].size})<div class="tag">${why(U[n],t)}</div></div>`).join("");
     $("detail").innerHTML=`<div class="lbl">Table ${sel} · ${t.zone}${t.accessible?" · accessible":""}</div>`+(f||'<div class="tag">Empty. Solve a plan first.</div>')}
 }
 const seatsOf=names=>names.reduce((s,n)=>s+seats(U[n]),0);
+const toggle=()=>`<div style="display:flex;gap:6px;margin-top:12px"><button class="b ${before?"p":"o"}" data-v="b">Before</button><button class="b ${before?"o":"p"}" data-v="a">After</button></div>`;
+function checks(v){const R=[["Grandparents out of the draught","draught"],["Wheelchair families at accessible tables","wheelchair"],["The two uncles kept apart","kept apart"],["No table over capacity","over capacity"],["Everyone has a seat","no seat"]];
+  $("checks").innerHTML='<div class="lbl">Rule check</div>'+R.map(([t,k])=>{const bad=v.violations.some(x=>x.includes(k));return `<div class="row" style="color:${bad?"#B3261E":"#1E7A46"}"><span>${bad?"✗":"✓"} ${t}</span></div>`}).join("")}
+function petals(){if(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  for(let i=0;i<36;i++){const p=document.createElement("i");p.className="pet";p.style.cssText=`left:${Math.random()*100}vw;background:${["#F2A33A","#E4572E","#FFD36B"][i%3]};animation-delay:${Math.random()*.6}s`;document.body.appendChild(p);setTimeout(()=>p.remove(),3600)}}
+$("q").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();render()});
+$("diff").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;before=b.dataset.v==="b";render()});
 $("grid").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sel=+b.dataset.id;render()});
-$("solve").onclick=async()=>{
-  const b=$("solve");busy(b,true,"Solving… first call can take ~15 s");msg("");
-  try{plan=await call("/solve",{});fixed=null;
+async function doSolve(){
+  const b=$("solve");busy(b,true,"Solving on AWS…");
+  const M=["Seating 400 guests on AWS… the first run can take ~15 s","Moving Nani and Nana away from the draught…","Keeping the two uncles at separate tables…","Reserving wheelchair-friendly tables…","Sharing out the warm seats…"];let k=0;msg(M[0],true);const iv=setInterval(()=>msg(M[++k%M.length],true),2200);
+  try{plan=await call("/solve",extra());fixed=null;
     if(plan.status==="impossible"){msg(plan.reason);plan=null}
     else{msg("Plan ready: "+plan.violations.length+" rules broken, "+plan.status+".",true);$("rsvp").disabled=false;$("bad").disabled=false}
     render()}catch(err){msg("Could not reach the solver: "+err.message)}
-  busy(b,false)};
+  clearInterval(iv);busy(b,false)}
+$("solve").onclick=doSolve;
 $("rsvp").onclick=async()=>{
   if(!plan)return;const b=$("rsvp");let name=$("fn").value.trim()||"New family";if(data.units.some(u=>u.name===name))name+=" (late)";
   const late={name,size:Math.max(1,+$("fs").value||1),side:"bride",wheelchairs:$("fw").checked?1:0,grandparent:$("fg").checked,priority:8,rsvp:"yes"};
   busy(b,true,"Adjusting…");msg("");
-  try{const r=await call("/rsvp",{assign:plan.assign,late_rsvp:late});
-    if(r.status==="impossible"){msg(r.reason)}else{U[name]=late;fixed=r;msg("Done: "+r.moved.length+" moved, "+r.violations.length+" rules broken.",true)}
+  try{const r=await call("/rsvp",{assign:plan.assign,late_rsvp:late,...extra()});
+    if(r.status==="impossible"){msg(r.reason)}else{U[name]=late;fixed=r;before=false;petals();msg("Done: "+r.moved.length+" moved, "+r.violations.length+" rules broken.",true)}
     render()}catch(err){msg("Could not reach the solver: "+err.message)}
   busy(b,false)};
 $("bad").onclick=async()=>{
   const b=$("bad");busy(b,true,"Checking…");
-  try{const r=await call("/solve",{scenario:"impossible"});msg(r.status==="impossible"?"No valid plan exists. "+r.reason:"Unexpectedly solvable.")}catch(err){msg("Could not reach the solver: "+err.message)}
+  try{const r=await call("/solve",{scenario:"impossible",...extra()});msg(r.status==="impossible"?"No valid plan exists. "+r.reason:"Unexpectedly solvable.")}catch(err){msg("Could not reach the solver: "+err.message)}
   busy(b,false)};
+const extra=()=>custom?{data:custom}:{};
+function setData(d,isCustom){data=d;custom=isCustom?d:null;for(const k in U)delete U[k];d.units.forEach(u=>U[u.name]=u);plan=fixed=null;sel=null;first=true;$("rsvp").disabled=true;$("bad").disabled=true;
+  $("ev").textContent=d.event.name+" · "+d.event.guests+" guests · "+d.tables.length+" tables";["s1","s2","s3","s4"].forEach(i=>$(i).textContent="-");render()}
+const NA={name:["family","familyname","name","guest","guestname","household"],size:["guests","size","count","members","people","pax","headcount"],gp:["grandparent","grandparents","elders","elder","senior"],wc:["wheelchair","wheelchairs","mobility"],pr:["priority","importance"],rs:["rsvp","status","coming"],ka:["keepapart","keepapartfrom","apart","avoid"],st:["sittogether","sitwith","together"]};
+const yes=v=>/^(y|yes|true|1|x)/i.test(String(v).trim());
+function rowsToData(rows){const out=[],seen={};
+  for(const r of rows){const m={};for(const k in r){const nk=k.toLowerCase().replace(/[^a-z]/g,"");for(const f in NA)if(NA[f].includes(nk))m[f]=r[k]}
+    const name=String(m.name||"").trim();if(!name)continue;
+    seen[name]=(seen[name]||0)+1;const nm=seen[name]>1?name+" ("+seen[name]+")":name;
+    const wc=String(m.wc==null?"":m.wc).trim(),rv=String(m.rs==null?"yes":m.rs).trim().toLowerCase()||"yes";
+    out.push({name:nm,size:Math.max(1,parseInt(m.size)||1),side:"",wheelchairs:/^\d+$/.test(wc)?+wc:(yes(wc)?1:0),grandparent:yes(m.gp==null?"":m.gp),priority:Math.min(10,Math.max(1,parseInt(m.pr)||5)),rsvp:/^(n|no|decl|false)/.test(rv)?"no":/^(p|maybe|pend|\?)/.test(rv)?"pending":"yes",_ka:String(m.ka||""),_st:String(m.st||"")})}
+  const idx={},rules=[],pairs=new Set();out.forEach(u=>idx[u.name.toLowerCase()]=u.name);
+  for(const u of out)for(const[k,t]of[["_ka","keep_apart"],["_st","sit_together"]])for(const o of u[k].split(/[;|,]/)){const on=idx[o.trim().toLowerCase()];if(!on||on===u.name)continue;const key=t+[u.name,on].sort().join("|");if(pairs.has(key))continue;pairs.add(key);rules.push({type:t,units:[u.name,on]})}
+  out.forEach(u=>{delete u._ka;delete u._st});return{units:out,rules}}
+function buildTables(n,cap,warm,dr,acc){const C=Math.min(11,n),T=[];for(let i=0;i<n;i++)T.push({id:i+1,capacity:cap,zone:"neutral",accessible:false,row:Math.floor(i/C),col:i%C});
+  const bc=[...T].sort((a,b)=>a.col-b.col||a.row-b.row);bc.slice(0,warm).forEach(t=>t.zone="warm");
+  [...bc].reverse().filter(t=>t.zone==="neutral").slice(0,dr).forEach(t=>t.zone="draughty");
+  const nt=bc.filter(t=>t.zone==="neutral"),pick=nt.filter(t=>t.col>=2);(pick.length>=acc?pick:nt).slice(0,acc).forEach(t=>t.accessible=true);return T}
+$("tpl").onclick=()=>{const csv="family_name,guests,grandparent,wheelchair,priority,rsvp,keep_apart_from,sit_with\nSharma family,5,no,0,8,yes,,Verma family\nNani + Nana,2,yes,0,10,yes,,\nChopra Uncle family,4,no,0,6,yes,Malhotra Uncle family,\nMalhotra Uncle family,3,no,0,6,yes,,\nVerma family,4,no,1,7,yes,,\n";
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="baithak-sample-guest-list.csv";a.click()};
+$("fl").onchange=async e=>{const f=e.target.files[0];if(!f)return;msg("Reading "+f.name+"…",true);
+  try{const ext=f.name.split(".").pop().toLowerCase(),buf=await f.arrayBuffer();let rows;
+    if(ext==="docx"){if(!window.mammoth)throw new Error("The Word reader did not load. Check your connection.");const html=(await mammoth.convertToHtml({arrayBuffer:buf})).value,tb=new DOMParser().parseFromString(html,"text/html").querySelector("table");if(!tb)throw new Error("No table found in the Word file.");const tr=[...tb.querySelectorAll("tr")].map(r=>[...r.children].map(c=>c.textContent.trim()));rows=tr.slice(1).map(c=>Object.fromEntries(tr[0].map((h,i)=>[h,c[i]||""])))}
+    else if(ext==="csv"||ext==="xlsx"||ext==="xls"){if(!window.XLSX)throw new Error("The spreadsheet reader did not load. Check your connection.");const wb=ext==="csv"?XLSX.read(new TextDecoder().decode(buf),{type:"string"}):XLSX.read(buf,{type:"array"});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""})}
+    else throw new Error("PDF tables can't be read reliably yet. Save the list as Excel, CSV or Word and upload that.");
+    parsed=rowsToData(rows);if(!parsed.units.length)throw new Error("No families found. Use the column names in the sample sheet.");
+    const n=parsed.units.filter(u=>u.rsvp==="yes").reduce((s,u)=>s+u.size,0);$("go").disabled=false;msg("Read "+parsed.units.length+" families ("+n+" confirmed guests). Press Seat my guests.",true)}
+  catch(err){parsed=null;$("go").disabled=true;msg(err.message)}};
+$("go").onclick=()=>{if(!parsed)return;const v=id=>Math.max(0,parseInt($(id).value)||0),n=Math.max(1,v("vt")),cap=Math.max(1,v("vs"));
+  const g=parsed.units.filter(u=>u.rsvp==="yes").reduce((s,u)=>s+u.size+u.wheelchairs,0);
+  if(g>n*cap){msg("Not enough seats: "+g+" needed, "+n*cap+" available. Add tables or seats.");return}
+  setData({event:{name:"Your wedding",guests:g},units:parsed.units,tables:buildTables(n,cap,v("vw"),v("vd"),v("va")),rules:parsed.rules,late_rsvp:{name:"Late family",size:3,side:"",wheelchairs:0,grandparent:false,priority:8,rsvp:"yes"}},true);doSolve()};
+$("demo").onclick=async()=>{try{setData(await call("/sample"));doSolve()}catch(err){msg(err.message)}};
+(function(){const c=$("snow"),x=c.getContext&&c.getContext("2d"),b=$("sn");if(!x)return;
+ const rm=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
+ let on=!rm,F=[],W,H,raf,mx=-999,my=-999;
+ function size(){W=c.width=innerWidth;H=c.height=innerHeight}
+ function mk(){return{x:Math.random()*W,y:Math.random()*H,r:2+Math.random()*3,v:.4+Math.random()*1,d:Math.random()*6.28,rot:Math.random()*6.28,w:(Math.random()-.5)*.02,vx:0,vy:0}}
+ function loop(){x.clearRect(0,0,W,H);if(!on)return;x.strokeStyle="rgba(110,160,210,.9)";x.lineCap="round";
+  for(const f of F){const dx=f.x-mx,dy=f.y-my,d2=dx*dx+dy*dy;
+   if(d2<16900&&d2>1){const d=Math.sqrt(d2),k=(130-d)/130*2.4;f.vx+=dx/d*k;f.vy+=dy/d*k*.6}
+   f.d+=.01;f.rot+=f.w;f.x+=f.vx+Math.sin(f.d)*.5;f.y+=f.v+f.vy;f.vx*=.92;f.vy*=.92;
+   if(f.y>H+12){f.y=-12;f.x=Math.random()*W}if(f.x<-12)f.x=W+12;if(f.x>W+12)f.x=-12;
+   x.save();x.translate(f.x,f.y);x.rotate(f.rot);x.lineWidth=f.r>3.5?1.5:1;x.beginPath();
+   for(let a=0;a<6;a++){x.rotate(Math.PI/3);x.moveTo(0,0);x.lineTo(0,f.r*2.2);x.moveTo(0,f.r*1.2);x.lineTo(f.r*.7,f.r*1.8);x.moveTo(0,f.r*1.2);x.lineTo(-f.r*.7,f.r*1.8)}
+   x.stroke();x.restore()}
+  raf=requestAnimationFrame(loop)}
+ function set(v){on=v;b.textContent="❄ Snow: "+(v?"on":"off");b.setAttribute("aria-pressed",v);cancelAnimationFrame(raf);if(v)loop();else x.clearRect(0,0,W,H);try{localStorage.setItem("snow",v?"1":"0")}catch(e){}}
+ size();F=Array.from({length:60},mk);addEventListener("resize",size);
+ addEventListener("pointermove",e=>{mx=e.clientX;my=e.clientY});document.addEventListener("pointerleave",()=>{mx=my=-999});
+ try{const s=localStorage.getItem("snow");if(s!==null)on=s==="1"}catch(e){}
+ b.onclick=()=>set(!on);set(on)})();
 (async()=>{
-  try{data=await call("/sample");data.units.forEach(u=>U[u.name]=u);
-    $("ev").textContent=data.event.name+" · "+data.event.guests+" guests · "+data.tables.length+" tables";render()}
+  try{setData(await call("/sample"));
+    $("ev").textContent=data.event.name+" · "+data.event.guests+" guests · "+data.tables.length+" tables";render();doSolve()}
   catch(err){$("ev").textContent="Could not load the wedding";msg("Could not reach the API: "+err.message)}
 })();
 </script>
