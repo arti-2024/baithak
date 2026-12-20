@@ -60,7 +60,8 @@ def _summary(data, units, result):
     naive = model.evaluate(data, units, model.greedy_naive(data, units))
     out = dict(result)
     out["baseline"] = {"score": naive["score"],
-                       "rules_broken": len(naive["violations"])}
+                       "rules_broken": len(naive["violations"]),
+                       "examples": naive["violations"][:4]}
     out["guests"] = sum(u["size"] for u in units)
     return out
 

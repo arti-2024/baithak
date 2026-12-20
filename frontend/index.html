@@ -66,15 +66,21 @@ body{background:linear-gradient(#FBF4E8,#F6F0E8 55%,#E8F0F8) fixed}
 footer{text-align:center;padding:6px 16px 22px;color:var(--mute);font-size:13px}
 .g5{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;font-size:12px}.g5 input{margin:2px 0 0!important}
 #fl{width:100%;font-size:12px}
+.hl{padding:12px 24px 0;font-size:15px;color:var(--maroon)}
+.chip{border:0;background:#fff;border-radius:20px;padding:8px 14px;min-height:40px;font:500 13px Inter,sans-serif;cursor:pointer;box-shadow:0 1px 2px rgba(90,20,36,.15)}.chip.play{background:var(--maroon);color:var(--cream);font-weight:600}
+.pill{background:#FFF1D6;border:1px solid var(--gold);border-radius:12px;padding:3px 10px;font-size:12px}
+.kp::before{content:"U";position:absolute;top:-12px;left:-12px;width:18px;height:18px;border-radius:50%;background:#7A1F17;color:#fff;font:600 10px Inter,sans-serif;display:flex;align-items:center;justify-content:center}
+#grid,#checks,#diff,#bench{transition:opacity .3s}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 </head>
 <body>
-<header><div><b>Baithak</b> <span>&nbsp;Every guest, the right seat. Even after the last RSVP.</span></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span id="ev">Loading wedding…</span><button class="sn" id="sn" aria-pressed="true">❄ Snow: on</button></div></header>
+<header><div><b>Baithak</b> <span>&nbsp;Every guest, the right seat. Even after the last RSVP.</span></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span id="ev">Loading wedding…</span><button class="sn" id="sn" aria-pressed="true">❄ Turn snow off</button></div></header>
 <div class="garland"></div>
 <div class="lights" aria-hidden="true"></div>
-<div class="guide"><span>① Watch it seat 400 guests</span><span>② Click a table to see why</span><span>③ Add a late family: Thoda Adjust</span><span>④ Try the impossible case</span></div>
+<div class="hl" id="hl"></div>
+<div class="guide"><button class="chip" data-c="1">① Seat 400 guests</button><button class="chip" data-c="2">② See why Nani sits there</button><button class="chip" data-c="3">③ Late RSVP: Thoda Adjust</button><button class="chip" data-c="4">④ Impossible case</button><button class="chip play" id="play">▶ Play the whole demo</button></div>
 <main>
 <div class="col">
  <button class="b p" id="solve">Re-solve live on AWS</button>
@@ -110,6 +116,9 @@ footer{text-align:center;padding:6px 16px 22px;color:var(--mute);font-size:13px}
 <div class="col">
  <div class="card" id="diff" style="border-top:5px solid var(--gold)"><div class="lbl">Late RSVP result</div><div class="tag">Solve a plan, then add a late family.</div></div>
  <div class="card" id="detail"><div class="lbl">Why this seat</div><div class="tag">Click any table on the map.</div></div>
+ <div class="card" id="pins"></div>
+ <div class="card" id="fair"></div>
+ <div class="card" id="how"></div>
  <div class="card" id="bench"><div class="lbl">Baithak vs basic method</div><div class="tag">Appears after the first solve.</div></div>
 </div>
 </main>
@@ -211,12 +220,53 @@ $("go").onclick=()=>{if(!parsed)return;const v=id=>Math.max(0,parseInt($(id).val
   if(g>n*cap){msg("Not enough seats: "+g+" needed, "+n*cap+" available. Add tables or seats.");return}
   setData({event:{name:"Your wedding",guests:g},units:parsed.units,tables:buildTables(n,cap,v("vw"),v("vd"),v("va")),rules:parsed.rules,late_rsvp:{name:"Late family",size:3,side:"",wheelchairs:0,grandparent:false,priority:8,rsvp:"yes"}},true);doSolve()};
 $("demo").onclick=async()=>{try{setData(await call("/sample"));doSolve()}catch(err){msg(err.message)}};
+let dimmed=false;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function why(u,t){const A=(view()||{assign:{}}).assign,p=[t.zone==="warm"?"warm seat":t.zone==="draughty"?"draughty seat":"neutral seat","priority "+u.priority+"/10"];
+  if(u.grandparent)p.push("grandparents, so kept out of the draught");
+  if(u.wheelchairs)p.push("wheelchair, so an accessible table");
+  for(const r of data.rules){const i=r.units.indexOf(u.name);if(i<0)continue;const o=r.units[1-i],ot=A[o];
+    if(r.type==="keep_apart")p.push("kept apart from "+esc(o)+(ot?" (Table "+ot+")":""));
+    else p.push(ot===A[u.name]?"sits with "+esc(o):"wanted to sit with "+esc(o)+(ot?" (Table "+ot+")":""))}
+  return p.join("; ")}
+function extras(){if(!plan)dimmed=false;const v=view(),A=v?v.assign:{},R=data?data.rules:[];
+  $("hl").innerHTML=plan?`<b>${plan.guests}</b> guests · seated in <b>${plan.solve_time} s</b> · <b>${plan.violations.length}</b> rules broken`+(fixed?` · late RSVP repaired in <b>${fixed.solve_time} s</b> · <b>${fixed.moved.length}</b> moved`:""):"Seating your wedding on AWS…";
+  if(!v)return;
+  $("s2").textContent=v.together+" of "+R.filter(r=>r.type==="sit_together").length;
+  const ex=(v.baseline.examples||[]).slice(0,3).map(e=>"<li>"+esc(e)+"</li>").join("");
+  $("bench").insertAdjacentHTML("beforeend",`<div class="tag" style="margin-top:8px">Score = ${v.score-v.together*60} points for warm seats + ${v.together*60} for sit-together wishes. The basic method just fills tables in list order.</div>${ex?'<div class="tag" style="margin-top:6px">It broke, for example:</div><ul class="tag" style="margin:4px 0 0 16px;padding:0">'+ex+"</ul>":""}`);
+  const kp=R.filter(r=>r.type==="keep_apart"),tg=R.filter(r=>r.type==="sit_together");
+  $("pins").innerHTML='<div class="lbl">Pinned rules (U on the map)</div>'+kp.slice(0,3).map(r=>{const[a,b]=r.units,ok=A[a]!==A[b];return`<div style="margin-top:6px"><b>${esc(a)}</b> (T${A[a]==null?"-":A[a]}) ⟷ <b>${esc(b)}</b> (T${A[b]==null?"-":A[b]})<div class="tag" style="color:${ok?"#1E7A46":"#B3261E"}">${ok?"✓ kept apart":"✗ same table"}</div></div>`}).join("")+tg.slice(0,3).map(r=>{const[a,b]=r.units,ok=A[a]===A[b];return`<div style="margin-top:6px"><b>${esc(a)}</b> + <b>${esc(b)}</b><div class="tag">${ok?"✓ seated together":"not together (a wish, not a rule)"}</div></div>`}).join("");
+  const ut=new Set(kp.length?[A[kp[0].units[0]],A[kp[0].units[1]]]:[]);document.querySelectorAll("#grid .t").forEach(b=>{if(ut.has(+b.dataset.id))b.classList.add("kp")});
+  const fam=Object.keys(A).filter(n=>U[n]).map(n=>({u:U[n],z:data.tables.find(t=>t.id===A[n]).zone})),W=fam.filter(f=>f.z==="warm"),O=fam.filter(f=>f.z!=="warm"),av=a=>a.length?(a.reduce((s,f)=>s+f.u.priority,0)/a.length).toFixed(1):"-",hi=O.filter(f=>f.u.priority>=8).length;
+  $("fair").innerHTML=`<div class="lbl">Who got the warm seats?</div><div>Warm tables hold <b>${W.length}</b> families with average priority <b>${av(W)}</b>. Everyone else: <b>${av(O)}</b>.</div><div class="tag" style="margin-top:6px">${hi} high-priority (8+) families still missed a warm table: there are only ${data.tables.filter(t=>t.zone==="warm").length} warm tables for ${fam.length} families.</div>`;
+  $("how").innerHTML=`<div class="lbl">How it works</div><div class="tag">Browser → AWS Amplify (this page) → API Gateway → Lambda running OR-Tools CP-SAT</div><div style="margin-top:8px"><span class="pill">${plan.status==="optimal"?"Optimal: proven best":"Best found: approximate"}</span></div><div class="tag" style="margin-top:8px">v1 · first plan · ${plan.solve_time} s</div>`+(fixed?`<div class="tag">v2 · + ${esc(fixed.new_family)} · ${fixed.moved.length} moved · ${fixed.solve_time} s</div>`:"");
+  if(fixed){const pa=plan.assign,fa=fixed.assign,zn=id=>data.tables.find(t=>t.id===id).zone;
+    $("diff").innerHTML=`<div class="lbl">Late RSVP result</div><div class="big">${fixed.moved.length} ${fixed.moved.length===1?"family":"families"} moved</div><div class="tag">${plan.guests-fixed.moved.reduce((s,n)=>s+U[n].size,0)} existing guests stayed exactly where they were.</div><div style="margin-top:10px"><b>${esc(fixed.new_family)}</b> is new: Table ${fa[fixed.new_family]} (${zn(fa[fixed.new_family])})</div>`+fixed.moved.map(n=>`<div style="margin-top:8px"><b>${esc(n)}</b> (${U[n].size} guests, priority ${U[n].priority})<div class="tag">${zn(pa[n])} Table ${pa[n]} → ${zn(fa[n])} Table ${fa[n]}</div></div>`).join("")+`<div class="tag" style="margin-top:8px">Why: the cheapest way to fit the new family with every rule intact. Each move costs points, so Baithak moves as few families as it can.</div>`+toggle()}
+  if(sel){const t=data.tables.find(x=>x.id===sel),fs=Object.keys(A).filter(n=>A[n]===sel&&U[n]),g=fs.reduce((s,n)=>s+U[n].size,0),w=fs.reduce((s,n)=>s+(U[n].wheelchairs||0),0);
+    $("detail").innerHTML=`<div class="lbl">Table ${sel} · ${t.zone}${t.accessible?" · accessible":""}</div><div><b>${g} guests${w?" + "+w+" wheelchair space"+(w>1?"s":""):""}</b> = ${g+w}/${t.capacity} seats</div>`+(fs.map(n=>`<div style="margin-top:8px"><b>${esc(n)}</b> (${U[n].size})<div class="tag">${why(U[n],t)}</div></div>`).join("")||'<div class="tag">Empty.</div>')}
+  if(dimmed)$("checks").insertAdjacentHTML("afterbegin",'<div class="tag" style="color:#7A1F17;margin-bottom:6px">Last valid plan (unchanged)</div>');
+  ["grid","checks","diff","bench"].forEach(id=>$(id).style.opacity=dimmed?.4:1)}
+const _render=render;render=function(){_render();extras()};
+["solve","rsvp","demo","go"].forEach(id=>$(id).addEventListener("click",()=>{dimmed=false}));
+$("bad").onclick=async()=>{const b=$("bad");busy(b,true,"Checking…");
+  try{const r=await call("/solve",{scenario:"impossible",...extra()});
+    if(r.status==="impossible"){const need=Object.values(U).filter(u=>u.rsvp==="yes"&&u.wheelchairs).reduce((s,u)=>s+u.size+u.wheelchairs,0),cap=Math.max(...data.tables.map(t=>t.capacity));
+      dimmed=true;render();msg("No valid plan: wheelchair families need "+need+" seats at accessible tables, but this venue has none. Fix: make at least "+Math.ceil(need/cap)+" tables accessible. Your last valid plan is shown dimmed and was not changed.")}
+    else msg("Unexpectedly solvable.")}catch(err){msg("Could not reach the solver: "+err.message)}
+  busy(b,false)};
+async function loadDemo(){try{const r=await fetch("demo-plan.json");if(!r.ok)throw 0;const d=await r.json();if(!d.assign||!Array.isArray(d.violations)||!d.baseline)throw 0;plan=d;$("rsvp").disabled=false;$("bad").disabled=false;render();msg("Showing a saved plan so you see it instantly. Press Re-solve live on AWS to run the solver now.",true)}catch(e){doSolve()}}
+function pickNani(){if(!plan)return;sel=plan.assign["Nani + Nana"]||Object.values(plan.assign)[0];render()}
+async function play(){if(!plan){$("solve").click();for(let i=0;i<60&&!plan;i++)await sleep(500)}if(!plan)return;
+  dimmed=false;fixed=null;before=false;render();await sleep(1500);pickNani();await sleep(3000);$("rsvp").click();for(let i=0;i<40&&!fixed;i++)await sleep(300);await sleep(3000);before=true;render();await sleep(2000);before=false;render();await sleep(1500);$("bad").click()}
+document.querySelector(".guide").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const c=b.dataset.c;if(c==="1")$("solve").click();else if(c==="2")pickNani();else if(c==="3")$("rsvp").click();else if(c==="4")$("bad").click();else if(b.id==="play")play()});
 (function(){const c=$("snow"),x=c.getContext&&c.getContext("2d"),b=$("sn");if(!x)return;
  const rm=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
  let on=!rm,F=[],W,H,raf,mx=-999,my=-999;
  function size(){W=c.width=innerWidth;H=c.height=innerHeight}
  function mk(){return{x:Math.random()*W,y:Math.random()*H,r:2+Math.random()*3,v:.4+Math.random()*1,d:Math.random()*6.28,rot:Math.random()*6.28,w:(Math.random()-.5)*.02,vx:0,vy:0}}
- function loop(){x.clearRect(0,0,W,H);if(!on)return;x.strokeStyle="rgba(110,160,210,.9)";x.lineCap="round";
+ function loop(){x.clearRect(0,0,W,H);if(!on)return;x.strokeStyle="rgba(110,160,210,.55)";x.lineCap="round";
   for(const f of F){const dx=f.x-mx,dy=f.y-my,d2=dx*dx+dy*dy;
    if(d2<16900&&d2>1){const d=Math.sqrt(d2),k=(130-d)/130*2.4;f.vx+=dx/d*k;f.vy+=dy/d*k*.6}
    f.d+=.01;f.rot+=f.w;f.x+=f.vx+Math.sin(f.d)*.5;f.y+=f.v+f.vy;f.vx*=.92;f.vy*=.92;
@@ -225,14 +275,14 @@ $("demo").onclick=async()=>{try{setData(await call("/sample"));doSolve()}catch(e
    for(let a=0;a<6;a++){x.rotate(Math.PI/3);x.moveTo(0,0);x.lineTo(0,f.r*2.2);x.moveTo(0,f.r*1.2);x.lineTo(f.r*.7,f.r*1.8);x.moveTo(0,f.r*1.2);x.lineTo(-f.r*.7,f.r*1.8)}
    x.stroke();x.restore()}
   raf=requestAnimationFrame(loop)}
- function set(v){on=v;b.textContent="❄ Snow: "+(v?"on":"off");b.setAttribute("aria-pressed",v);cancelAnimationFrame(raf);if(v)loop();else x.clearRect(0,0,W,H);try{localStorage.setItem("snow",v?"1":"0")}catch(e){}}
- size();F=Array.from({length:60},mk);addEventListener("resize",size);
+ function set(v){on=v;b.textContent="❄ "+(v?"Turn snow off":"Turn snow on");b.setAttribute("aria-pressed",v);cancelAnimationFrame(raf);if(v)loop();else x.clearRect(0,0,W,H);try{localStorage.setItem("snow",v?"1":"0")}catch(e){}}
+ size();F=Array.from({length:40},mk);addEventListener("resize",size);
  addEventListener("pointermove",e=>{mx=e.clientX;my=e.clientY});document.addEventListener("pointerleave",()=>{mx=my=-999});
  try{const s=localStorage.getItem("snow");if(s!==null)on=s==="1"}catch(e){}
  b.onclick=()=>set(!on);set(on)})();
 (async()=>{
   try{setData(await call("/sample"));
-    $("ev").textContent=data.event.name+" · "+data.event.guests+" guests · "+data.tables.length+" tables";render();doSolve()}
+    $("ev").textContent=data.event.name+" · "+data.event.guests+" guests · "+data.tables.length+" tables";render();loadDemo()}
   catch(err){$("ev").textContent="Could not load the wedding";msg("Could not reach the API: "+err.message)}
 })();
 </script>
